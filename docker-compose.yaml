@@ -1,0 +1,14 @@
+services:
+  ycast:
+    container_name: ycast
+    build:
+      context: .
+      dockerfile: docker/Dockerfile
+    restart: unless-stopped
+    volumes:
+      - ./var:/opt/ycast/var
+    ports:
+      - "80:80"
+    environment:
+      - YC_DEBUG=OFF
+      - YC_PORT=80
