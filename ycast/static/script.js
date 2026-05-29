@@ -1,379 +1,416 @@
-window.onload = function () {
-    document.getElementById('idRequestSrc').value = 'recently';
-    document.getElementById('idLanOrCountSelect').disabled = true;
-    var requestSrc = document.getElementById('idRequestSrc').value;
-    var param = document.getElementById('idLanOrCountSelect').value;
-    requestStationList(requestSrc, param, false);
+/* ============================================================
+   YCast Station Manager - script.js
+   ============================================================ */
 
-    requestStationList('', '', true);
-    setBookmarkcategoryList();
-}
+'use strict';
 
-function searchTree(element, id) {
-    if (element.id === id) {
-        return element;
-    } else if (element.children != null) {
-        var i;
-        var result = null;
-        for (i = 0; result == null && i < element.children.length; i++) {
-            result = searchTree(element.children[i], id);
-        }
-        return result;
-    }
-    return null;
-}
+// ── State ────────────────────────────────────────────────────
+let bookmarkData = [];   // [{name, url, icon, description}]
 
+// ── Init ─────────────────────────────────────────────────────
+window.addEventListener('DOMContentLoaded', () => {
+    initControls();
+    loadDirectoryStations('recently', '');
+    loadBookmarks();
+});
 
-function createItem(name, icon, description) {
+// ── Directory Panel ──────────────────────────────────────────
 
-    var itemElem = document.createElement("div");
-    itemElem.className = "item";
+function initControls() {
+    const srcSel = document.getElementById('idRequestSrc');
+    const paramIn = document.getElementById('idLanOrCountSelect');
+    const stSearch = document.getElementById('stationsearch');
+    const catIn = document.getElementById('idcategory');
+    const bmSearch = document.getElementById('bmsearch');
 
-    var itemicon = document.createElement("div");
-    itemicon.className = "itemicon";
-
-    if (icon && icon.length > 0) {
-        var itemiconimg = document.createElement("img");
-        itemiconimg.src = icon;
-        itemiconimg.className = "itemicon";
-        itemicon.appendChild(itemiconimg);
-    }
-
-    var itemtext = document.createElement("div");
-    itemtext.className = "itemtext";
-    var h4text = document.createElement("h4");
-    h4text.textContent = name;
-    h4text.id = 'name'
-    var desc = document.createElement("p");
-    desc.textContent = description;
-    desc.id = 'description';
-
-
-    itemtext.appendChild(h4text);
-    itemtext.appendChild(desc);
-
-    itemElem.appendChild(itemicon);
-    itemElem.appendChild(itemtext);
-
-    return itemElem;
-}
-
-
-function requestStationList(category, param, isbookmarklist) {
-    var url = 'api/stations?category=' + category;
-    var id_listnode = "stationList";
-    var countall = 0;
-    if (isbookmarklist) {
-        var url = 'api/bookmarks?category=' + category;
-        var id_listnode = "bookmarkList";
-    }
-    if (param.length > 0) {
-        if (category.indexOf('language') > -1) {
-            url = url + '&language=' + param.toLowerCase();
-        }
-        if (category.indexOf('country') > -1) {
-            url = url + '&country=' + param;
-        }
-    }
-    var myRequest = new Request(url);
-    var myOldList = document.getElementById(id_listnode);
-
-    var myList = myOldList.cloneNode(false);
-    // First Elemet is empty (workaround <ul> needs a <li> element)
-    let listItemEmpty = document.createElement('li');
-    listItemEmpty.appendChild(createItem('<<< loading >>>', '', ''));
-    listItemEmpty.dataset.isemptyelement = 'true';
-    listItemEmpty.hidden = false;
-    myList.appendChild(listItemEmpty);
-    myOldList.parentNode.replaceChild(myList, myOldList);
-
-    fetch(myRequest)
-        .then(response => response.json())
-        .then(data => {
-            for (const station of data) {
-                countall = countall + 1;
-                let listItem = document.createElement('li');
-                listItem.appendChild(
-                    createItem(station.name, station.icon, station.description)
-                );
-                listItem.dataset.json = JSON.stringify(station);
-                if (isbookmarklist) {
-                    listItem.dataset.search = (station.description);
-                    listItem.onclick = function (event) {
-                        deleteElement(event, listItem)
-                    };
-                } else {
-                    listItem.dataset.search = (station.name + '#' + station.description).toUpperCase();
-                    listItem.onclick = function (event) {
-                        copyElementToBookmark(event, listItem)
-                    };
-                }
-                listItem.dataset.category = station.description;
-                listItem.dataset.isemptyelement = 'false';
-                myList.appendChild(listItem);
-                if (listItemEmpty) listItemEmpty.hidden = true;
-            }
-            if (listItemEmpty) {
-                textElem = searchTree(listItemEmpty, 'name');
-                if (textElem) textElem.textContent = '';
-            }
-            if (isbookmarklist) {
-                setBookmarkcategoryList();
-            } else {
-                document.getElementById('stationcount').textContent = countall + '/' + countall;
-            }
-
-        })
-        .catch(console.error);
-}
-
-
-function deleteElement(event, objElem) {
-    if (objElem) {
-        objElem.remove();
-        refreshFilteredList(document.getElementById("bookmarkList"), document.getElementById('idcategory').value, true);
-        setBookmarkcategoryList();
-        saveBookmarks();
-    }
-}
-
-
-function copyElementToBookmark(event, objElem) {
-    if (objElem) {
-        let myList = document.getElementById("bookmarkList")
-        let listItem = document.createElement('li');
-        let station = JSON.parse(objElem.dataset.json);
-        let categoryElem = document.getElementById('idcategory');
-        if (categoryElem.value.length == 0) categoryElem.value = 'Others'
-        station.description = categoryElem.value;
-        listItem.appendChild(
-            createItem(station.name, station.icon, station.description)
-        );
-        listItem.dataset.json = JSON.stringify(station);
-        listItem.dataset.search = station.description;
-        listItem.dataset.category = station.description;
-        listItem.dataset.isemptyelement = 'false';
-        listItem.onclick = function (event) {
-            deleteElement(event, listItem)
-        };
-        myList.appendChild(listItem);
-        refreshFilteredList(document.getElementById("bookmarkList"), document.getElementById('idcategory').value, true);
-        setBookmarkcategoryList();
-        saveBookmarks();
-    }
-}
-
-function refreshFilteredList(myListNode, filtertxt, chkEqual) {
-    var isEmpty = true;
-    var myListAr = Array.from(myListNode.childNodes);
-    var emptyElement = null;
-    var countall = 0;
-    var countfiltered = 0;
-    myListAr.forEach(function (listItem) {
-        try {
-            if (listItem.dataset.isemptyelement === 'true') {
-                emptyElement = listItem;
-            } else {
-                countall = countall + 1;
-                var bfound = true;
-                if (filtertxt.length > 0) {
-                    var searchval = listItem.dataset.search;
-                    if (chkEqual) {
-                        bfound = (searchval === filtertxt);
-                    } else {
-                        bfound = (searchval.indexOf(filtertxt) > -1);
-                    }
-                }
-                if (bfound) {
-                    countfiltered = countfiltered + 1;
-                    listItem.hidden = false;
-                    isEmpty = false;
-                } else {
-                    listItem.hidden = true;
-                }
-            }
-        } catch (e) {
-            console.error(listItem, e)
+    srcSel.addEventListener('change', () => {
+        const cat = srcSel.value;
+        if (cat === 'language' || cat === 'country') {
+            paramIn.disabled = false;
+            paramIn.value = '';
+            fetchParamList(cat);
+        } else {
+            paramIn.disabled = true;
+            paramIn.value = '';
+            loadDirectoryStations(cat, '');
         }
     });
-    if (emptyElement) emptyElement.hidden = !isEmpty;
-    return countfiltered + '/' + countall;
-}
 
-function checkOptionElement(optionsElementList, value) {
-    var optionList = Array.from(optionsElementList.childNodes);
-    return optionList.find(function (optionElem) {
-        return (optionElem.value === value)
-    })
-}
-
-function onInputSelect(e, objElem) {
-    switch (objElem.id) {
-        case 'idRequestSrc':
-            paramElem = document.getElementById('idLanOrCountSelect')
-            param = paramElem.value
-            category = objElem.value
-            switch (category) {
-                case 'language':
-                    setParamlist();
-                    try {
-                        paramElem.fokus();
-                    } catch (e) {};
-                    return;
-                case 'country':
-                    setParamlist();
-                    try {
-                        paramElem.fokus();
-                    } catch (e) {};
-                    return;
-                default:
-                    paramElem.disabled = true;
-                    break;
-            }
-            document.getElementById('stationcount').textContent = requestStationList(category, param);
-            break;
-        case 'idLanOrCountSelect':
-            if (checkOptionElement(document.getElementById('listLangOrCountry'), document.getElementById('idLanOrCountSelect').value)) {
-                document.getElementById('stationcount').textContent = requestStationList(
-                    document.getElementById('idRequestSrc').value,
-                    document.getElementById('idLanOrCountSelect').value);
-            }
-            break;
-
-        case 'idcategory':
-            refreshFilteredList(document.getElementById("bookmarkList"), document.getElementById('idcategory').value, true);
-            break;
-
-        case 'stationsearch':
-            document.getElementById('stationcount').textContent =
-                refreshFilteredList(document.getElementById('stationList'),
-                    document.getElementById('stationsearch').value.toUpperCase(), false);
-            break;
-    }
-}
-
-function setBookmarkcategoryList() {
-    var categoryList = [];
-    var bookmarkList = Array.from(document.getElementById("bookmarkList").childNodes);
-    bookmarkList.forEach(function (listItem) {
-        try {
-            if (listItem.dataset.isemptyelement === 'false') {
-                var category = listItem.dataset.category;
-                if (!categoryList.find(function (arElem) {
-                        return (category === arElem);
-                    })) {
-                    categoryList.push(category);
-                }
-            }
-        } catch (e) {
-            console.error(listItem, e)
+    paramIn.addEventListener('change', () => {
+        if (paramIn.value) {
+            loadDirectoryStations(srcSel.value, paramIn.value);
         }
-    })
-    if (categoryList.length > 0) {
-        var myOldList = document.getElementById('categoryList');
-        var myList = myOldList.cloneNode(false);
-        myOldList.parentNode.replaceChild(myList, myOldList);
+    });
 
-        for (const category of categoryList) {
-            var option = document.createElement('option');
-            option.value = category;
-            myList.appendChild(option);
+    paramIn.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && paramIn.value) {
+            loadDirectoryStations(srcSel.value, paramIn.value);
         }
-    }
+    });
+
+    stSearch.addEventListener('input', () => {
+        filterList('stationList', stSearch.value, 'stationcount');
+    });
+
+    catIn.addEventListener('input', () => {
+        filterBookmarksByCategory(catIn.value);
+    });
+
+    bmSearch.addEventListener('input', () => {
+        filterBookmarksBySearch(bmSearch.value);
+    });
+
+    // Modal
+    document.getElementById('btnAddStation').addEventListener('click', () => openModal('add'));
+    document.getElementById('modalClose').addEventListener('click', closeModal);
+    document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
+    document.getElementById('modalSaveBtn').addEventListener('click', saveModalStation);
+    document.getElementById('stationModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeModal();
+    });
 }
 
+// ── Fetch directory stations ─────────────────────────────────
 
-function setParamlist() {
-    var category = document.getElementById('idRequestSrc').value
-    var url = 'api/paramlist?category=' + category;
-    document.getElementById('idLanOrCountSelect').value = '';
-    var myRequest = new Request(url);
-    var myOldList = document.getElementById('listLangOrCountry');
-    var myList = myOldList.cloneNode(false);
-    myOldList.parentNode.replaceChild(myList, myOldList);
+function loadDirectoryStations(category, param) {
+    let url = `api/stations?category=${encodeURIComponent(category)}`;
+    if (param) {
+        if (category === 'language') url += `&language=${encodeURIComponent(param.toLowerCase())}`;
+        if (category === 'country') url += `&country=${encodeURIComponent(param)}`;
+    }
 
+    setListLoading('stationList');
 
-    fetch(myRequest)
-        .then(response => response.json())
+    fetch(url)
+        .then(r => r.json())
+        .then(data => renderDirectoryList(data))
+        .catch(() => setListError('stationList', 'Could not load stations.'));
+}
+
+function renderDirectoryList(stations) {
+    const list = document.getElementById('stationList');
+    list.innerHTML = '';
+
+    if (!stations || stations.length === 0) {
+        list.appendChild(emptyState('No stations found.'));
+        updateCount('stationcount', 0, 0);
+        return;
+    }
+
+    stations.forEach(station => {
+        const li = document.createElement('li');
+        li.dataset.search = (station.name + ' ' + (station.description || '')).toUpperCase();
+        li.dataset.json = JSON.stringify(station);
+
+        li.innerHTML = `
+            <div class="station-card">
+                ${stationIcon(station.icon)}
+                <div class="station-card-info">
+                    <div class="station-card-name">${escHtml(station.name)}</div>
+                    <div class="station-card-meta">${escHtml(station.description || '')}</div>
+                </div>
+                <div class="station-card-actions">
+                    <button class="btn btn-add btn-icon" title="Add to Bookmarks">＋</button>
+                </div>
+            </div>`;
+
+        li.querySelector('.btn-add').addEventListener('click', (e) => {
+            e.stopPropagation();
+            addToBookmarks(station);
+        });
+
+        list.appendChild(li);
+    });
+
+    updateCount('stationcount', stations.length, stations.length);
+}
+
+// ── Bookmarks panel ──────────────────────────────────────────
+
+function loadBookmarks() {
+    fetch('api/bookmarks?category=')
+        .then(r => r.json())
         .then(data => {
-            for (const param of data) {
-                var option = document.createElement('option');
-                option.value = param.name;
-                myList.appendChild(option);
-            }
+            bookmarkData = data || [];
+            renderBookmarkList(bookmarkData);
+            rebuildCategoryLists();
+        })
+        .catch(() => setListError('bookmarkList', 'Could not load bookmarks.'));
+}
+
+function renderBookmarkList(stations) {
+    const list = document.getElementById('bookmarkList');
+    list.innerHTML = '';
+
+    if (!stations || stations.length === 0) {
+        list.appendChild(emptyState('No bookmarks yet. Click ＋ on a station.'));
+        updateCount('bmcount', 0, 0);
+        return;
+    }
+
+    stations.forEach((station, idx) => {
+        const li = buildBookmarkItem(station, idx);
+        list.appendChild(li);
+    });
+
+    updateCount('bmcount', stations.length, stations.length);
+}
+
+function buildBookmarkItem(station, idx) {
+    const li = document.createElement('li');
+    li.dataset.search = (station.name + ' ' + (station.description || '') + ' ' + (station.url || '')).toUpperCase();
+    li.dataset.category = station.description || '';
+    li.dataset.idx = idx;
+
+    li.innerHTML = `
+        <div class="station-card">
+            ${stationIcon(station.icon)}
+            <div class="station-card-info">
+                <div class="station-card-name">${escHtml(station.name)}</div>
+                <div class="station-card-meta">
+                    <span class="category-badge">${escHtml(station.description || 'Uncategorized')}</span>
+                </div>
+            </div>
+            <div class="station-card-actions">
+                <button class="btn btn-ghost btn-icon" title="Edit station" aria-label="Edit ${escHtml(station.name)}">✏️</button>
+                <button class="btn btn-delete btn-icon" title="Remove bookmark" aria-label="Remove ${escHtml(station.name)}">🗑</button>
+            </div>
+        </div>`;
+
+    li.querySelector('.btn-ghost').addEventListener('click', (e) => {
+        e.stopPropagation();
+        openModal('edit', station, idx);
+    });
+
+    li.querySelector('.btn-delete').addEventListener('click', (e) => {
+        e.stopPropagation();
+        deleteBookmark(idx, li);
+    });
+
+    return li;
+}
+
+// ── Add / Delete / Edit bookmarks ────────────────────────────
+
+function addToBookmarks(station) {
+    const category = document.getElementById('idcategory').value.trim() || 'Others';
+
+    // Avoid duplicates
+    const exists = bookmarkData.some(b =>
+        b.name === station.name && b.url === station.url
+    );
+    if (exists) {
+        showToast('Already in bookmarks', 'error');
+        return;
+    }
+
+    const bookmark = { ...station, description: category };
+    bookmarkData.push(bookmark);
+    persistBookmarks();
+    renderBookmarkList(bookmarkData);
+    rebuildCategoryLists();
+    showToast(`Added: ${station.name}`, 'success');
+}
+
+function deleteBookmark(idx, liElem) {
+    liElem.style.transition = 'opacity 0.2s, transform 0.2s';
+    liElem.style.opacity = '0';
+    liElem.style.transform = 'translateX(16px)';
+    setTimeout(() => {
+        bookmarkData.splice(idx, 1);
+        persistBookmarks();
+        renderBookmarkList(bookmarkData);
+        rebuildCategoryLists();
+        showToast('Bookmark removed', 'success');
+    }, 200);
+}
+
+function persistBookmarks() {
+    fetch('api/bookmarks', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(bookmarkData)
+    })
+        .then(r => r.json())
+        .catch(() => showToast('Save failed', 'error'));
+}
+
+// ── Filtering ─────────────────────────────────────────────────
+
+function filterList(listId, query, countId) {
+    const list = document.getElementById(listId);
+    const items = Array.from(list.querySelectorAll('li[data-search]'));
+    const q = query.toUpperCase();
+    let visible = 0;
+
+    items.forEach(li => {
+        const match = !q || li.dataset.search.includes(q);
+        li.hidden = !match;
+        if (match) visible++;
+    });
+
+    if (countId) updateCount(countId, visible, items.length);
+}
+
+function filterBookmarksByCategory(cat) {
+    const list = document.getElementById('bookmarkList');
+    const items = Array.from(list.querySelectorAll('li[data-category]'));
+    let visible = 0;
+
+    items.forEach(li => {
+        const match = !cat || li.dataset.category.toLowerCase() === cat.toLowerCase();
+        li.hidden = !match;
+        if (match) visible++;
+    });
+
+    updateCount('bmcount', visible, items.length);
+}
+
+function filterBookmarksBySearch(query) {
+    filterList('bookmarkList', query, 'bmcount');
+}
+
+// ── Modal ─────────────────────────────────────────────────────
+
+function openModal(mode, station = null, idx = null) {
+    const modal = document.getElementById('stationModal');
+    const title = document.getElementById('modalTitle');
+    const modeInput = document.getElementById('modalMode');
+    const nameInput = document.getElementById('modalName');
+    const urlInput = document.getElementById('modalUrl');
+    const catInput = document.getElementById('modalCategory');
+    const iconInput = document.getElementById('modalIcon');
+    const saveBtn = document.getElementById('modalSaveBtn');
+
+    title.textContent = mode === 'add' ? 'Add Station' : 'Edit Station';
+    modeInput.value = mode;
+    nameInput.value = station?.name || '';
+    urlInput.value = station?.url || '';
+    catInput.value = station?.description || '';
+    iconInput.value = station?.icon || '';
+    saveBtn.dataset.editIdx = (idx !== null) ? idx : '';
+
+    modal.classList.add('open');
+    nameInput.focus();
+}
+
+function closeModal() {
+    document.getElementById('stationModal').classList.remove('open');
+}
+
+function saveModalStation() {
+    const mode = document.getElementById('modalMode').value;
+    const name = document.getElementById('modalName').value.trim();
+    const url = document.getElementById('modalUrl').value.trim();
+    const category = document.getElementById('modalCategory').value.trim() || 'Others';
+    const icon = document.getElementById('modalIcon').value.trim() || null;
+    const editIdx = document.getElementById('modalSaveBtn').dataset.editIdx;
+
+    if (!name || !url) {
+        showToast('Name and URL are required', 'error');
+        return;
+    }
+
+    const station = { name, url, icon, description: category };
+
+    if (mode === 'edit' && editIdx !== '') {
+        bookmarkData[parseInt(editIdx)] = station;
+        showToast('Station updated', 'success');
+    } else {
+        const exists = bookmarkData.some(b => b.name === name && b.url === url);
+        if (exists) { showToast('Already in bookmarks', 'error'); return; }
+        bookmarkData.push(station);
+        showToast(`Added: ${name}`, 'success');
+    }
+
+    persistBookmarks();
+    renderBookmarkList(bookmarkData);
+    rebuildCategoryLists();
+    closeModal();
+}
+
+// ── Category Datalists ────────────────────────────────────────
+
+function rebuildCategoryLists() {
+    const categories = [...new Set(bookmarkData.map(s => s.description).filter(Boolean))];
+    const ids = ['categoryList', 'modalCategoryList'];
+
+    ids.forEach(id => {
+        const dl = document.getElementById(id);
+        dl.innerHTML = '';
+        categories.forEach(cat => {
+            const opt = document.createElement('option');
+            opt.value = cat;
+            dl.appendChild(opt);
+        });
+    });
+}
+
+// ── Param list (Language / Country) ──────────────────────────
+
+function fetchParamList(category) {
+    fetch(`api/paramlist?category=${encodeURIComponent(category)}`)
+        .then(r => r.json())
+        .then(data => {
+            const dl = document.getElementById('listLangOrCountry');
+            dl.innerHTML = '';
+            data.forEach(item => {
+                const opt = document.createElement('option');
+                opt.value = item.name;
+                dl.appendChild(opt);
+            });
         })
         .catch(console.error);
-    document.getElementById('idLanOrCountSelect').disabled = false;
 }
 
-function keyUpEvent(e, objElem) {
-    if (e instanceof KeyboardEvent) {
-        if (e.code === 'Backspace') {
-            objElem.value = '';
-            switch (objElem.id) {
-                case 'stationsearch':
-                    document.getElementById('stationcount').textContent =
-                        refreshFilteredList(document.getElementById('stationList'),
-                            document.getElementById('stationsearch').value.toUpperCase(), false);
-                    break;
-                case 'idcategory':
-                    refreshFilteredList(document.getElementById("bookmarkList"), document.getElementById('idcategory').value, true);
-                    break;
+// ── Helpers ───────────────────────────────────────────────────
 
-                default:
-                    break;
-            }
-            return;
-        }
+function stationIcon(iconUrl) {
+    if (iconUrl) {
+        return `<img class="station-card-icon" src="${escHtml(iconUrl)}" alt="" loading="lazy"
+                     onerror="this.outerHTML='<div class=\'station-card-icon-placeholder\'>📻</div>'">`;
     }
-    switch (objElem.id) {
-        case 'idLanOrCountSelect':
-            param = objElem.value;
-            category = document.getElementById('idRequestSrc').value;
-            if (e instanceof KeyboardEvent) {
-                // it is a keyboard event!
-                if (e.code == 'Enter') {
-                    if (checkOptionElement(document.getElementById('listLangOrCountry'), param)) {
-                        document.getElementById('stationcount').textContent = requestStationList(category, param);
-                    }
-                }
-            } else if (e instanceof Event) {
-                // one Element from selection is selected
-                document.getElementById('stationcount').textContent = requestStationList(category, param);
-            }
-            break;
-        case 'stationsearch':
-            document.getElementById('stationcount').textContent =
-                refreshFilteredList(document.getElementById('stationList'),
-                    document.getElementById('stationsearch').value.toUpperCase(), false);
-            break;
-        case 'idcategory':
-            refreshFilteredList(document.getElementById("bookmarkList"), document.getElementById('idcategory').value, true);
-            break;
-        default:
-            break;
-    }
+    return `<div class="station-card-icon-placeholder">📻</div>`;
 }
 
-function saveBookmarks() {
-    var bookmarkJsonlist = []
-    var bookmarkList = Array.from(document.getElementById("bookmarkList").childNodes);
-    bookmarkList.forEach(function (listItem) {
-        if (listItem.dataset.isemptyelement === 'false') {
-            station = JSON.parse(listItem.dataset.json)
-            bookmarkJsonlist.push(station)
-        }
-    })
-    var data = JSON.stringify(bookmarkJsonlist)
+function emptyState(text) {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="empty-state">
+        <span class="empty-icon">📭</span>
+        <span class="empty-text">${escHtml(text)}</span>
+    </div>`;
+    return li;
+}
 
-    var xhr = new XMLHttpRequest();
-    xhr.open("POST", 'api/bookmarks', true);
-    xhr.setRequestHeader("Content-Type", "application/json");
-    xhr.onreadystatechange = function () {
-        if (xhr.readyState === 4 && xhr.status === 200) {
-            var json = JSON.parse(xhr.responseText);
-            console.log(json);
-        }
-    };
-    xhr.send(data);
+function setListLoading(listId) {
+    const list = document.getElementById(listId);
+    list.innerHTML = `<li class="loading-state"><span class="spinner"></span> Loading…</li>`;
+}
+
+function setListError(listId, msg) {
+    const list = document.getElementById(listId);
+    list.innerHTML = `<li class="empty-state">
+        <span class="empty-icon">⚠️</span>
+        <span class="empty-text">${escHtml(msg)}</span>
+    </li>`;
+}
+
+function updateCount(id, visible, total) {
+    const el = document.getElementById(id);
+    if (el) el.textContent = visible === total ? total : `${visible}/${total}`;
+}
+
+function escHtml(str) {
+    if (!str) return '';
+    return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+let toastTimer = null;
+function showToast(msg, type = 'info') {
+    const el = document.getElementById('toast');
+    el.textContent = msg;
+    el.className = `toast show ${type}`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.classList.remove('show'); }, 2800);
 }

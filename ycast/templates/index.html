@@ -1,64 +1,137 @@
-<!DOCTYPE HTML PUBLIC "-//W3C//DTD HTML 4.01 Transitional//EN" "http://www.w3.org/TR/html4/loose.dtd">
-<html>
+<!DOCTYPE html>
+<html lang="en">
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="YCast - Self-hosted vTuner internet radio manager for AVR devices">
+    <title>YCast Station Manager</title>
     <link rel="stylesheet" href="/static/style.css">
-    <script type="text/javascript" src="/static/script.js"></script>
-    <title>YCast</title>
 </head>
 
 <body>
-    <div class="page">
-        <div class="header">
-            <h2>YCast advanced</h2>
-            <div>
-                <label for="idRequestSrc">station-source:</label>
-                <select tabindex="1" id="idRequestSrc" name="category" oninput="onInputSelect(event, this)">
-                    <option value="recently">recently</option>
-                    <option value="voted">voted</option>
-                    <option value="language">language</option>
-                    <option value="country">country</option>
-                </select>
-            </div>
-            <div>
-                <label for="idLanOrCountSelect">language or country:</label>
-                <input type="search" tabindex="2" list="listLangOrCountry" id="idLanOrCountSelect" autocomplete=off onclick="this.value=''" onfocus="this.value=''" onkeyup="keyUpEvent(event,this)" oninput="onInputSelect(event, this)">
-                <datalist id="listLangOrCountry">
-                </datalist>
-            </div>
-        </div>
-        <div class="content">
-            <div class="contentheader">
-                <label class="miniinfo" id="stationcount">0/0</label>
-                <h3>Stations</h3>
-                <label for="stationsearch">search:</label>
-                <input type="search" tabindex="3" type="search" id="stationsearch" onkeyup="keyUpEvent(event,this)" oninput="onInputSelect(event, this)">
-            </div>
-            <div class="contentitems" title="Clicking on this item copies it as a bookmark" tabindex="4">
-                <ul id="stationList">
-                </ul>
-            </div>
-        </div>
-        <div class="content">
-            <div class="contentheader">
-                <h3>Bookmarks</h3>
-                <label for="idcategory">category:</label>
-                <input type="search" tabindex="10000" list="categoryList" id="idcategory" title="filter existing or a new category, if empty all bookmarks are shown." onkeyup="keyUpEvent(event,this)" oninput="onInputSelect(event, this)">
-                <datalist id="categoryList">
-                    <option value="Actual">
-                    <option value="Pop">
-                    <option value="Classics">
-                </datalist>
 
+    <div id="app">
+
+        <!-- ======= Navigation Bar ======= -->
+        <nav class="navbar">
+            <div class="navbar-brand">
+                <span class="brand-dot"></span>
+                <div>
+                    YCast
+                    <div class="navbar-subtitle">Station Manager &amp; vTuner Emulator</div>
+                </div>
             </div>
-            <div class="contentitems" title="Clicking on this item will delete it" tabindex="5">
-                <ul id="bookmarkList">
-                </ul>
+        </nav>
+
+        <!-- ======= Main Grid ======= -->
+        <main class="main-grid">
+
+            <!-- ======= LEFT PANEL: Radio Directory ======= -->
+            <section class="panel" id="dirPanel">
+                <div class="panel-header">
+                    <h1 class="panel-title">📻 Radio Directory</h1>
+                    <span class="panel-count" id="stationcount">0</span>
+                </div>
+
+                <!-- Source & Filter controls -->
+                <div class="panel-controls">
+                    <select class="control-select" id="idRequestSrc" title="Station source">
+                        <option value="recently">Recently Played</option>
+                        <option value="voted">Most Voted</option>
+                        <option value="language">By Language</option>
+                        <option value="country">By Country</option>
+                    </select>
+                    <input class="control-input" type="search" list="listLangOrCountry" id="idLanOrCountSelect"
+                        placeholder="Language or country…" autocomplete="off" disabled>
+                    <datalist id="listLangOrCountry"></datalist>
+                </div>
+                <div class="panel-controls">
+                    <input class="control-input" type="search" id="stationsearch" placeholder="Search stations…">
+                </div>
+
+                <!-- Station results list -->
+                <div class="station-list-wrap" id="dirListWrap">
+                    <ul id="stationList">
+                        <li class="loading-state" data-isemptyelement="true">
+                            <span class="spinner"></span> Loading stations…
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+            <!-- ======= RIGHT PANEL: My Bookmarks ======= -->
+            <section class="panel" id="bmPanel">
+                <div class="panel-header">
+                    <h2 class="panel-title">⭐ My Bookmarks</h2>
+                    <span class="panel-count" id="bmcount">0</span>
+                    <button class="btn btn-add" id="btnAddStation" title="Add custom station manually">
+                        ＋ Add Station
+                    </button>
+                </div>
+
+                <!-- Category filter + bookmark search -->
+                <div class="panel-controls">
+                    <input class="control-input" type="search" list="categoryList" id="idcategory"
+                        placeholder="Filter by category…" autocomplete="off">
+                    <datalist id="categoryList"></datalist>
+                    <input class="control-input" type="search" id="bmsearch" placeholder="Search bookmarks…">
+                </div>
+
+                <!-- Bookmark list -->
+                <div class="station-list-wrap" id="bmListWrap">
+                    <ul id="bookmarkList">
+                        <li class="empty-state" data-isemptyelement="true">
+                            <span class="empty-icon">📭</span>
+                            <span class="empty-text">No bookmarks yet.<br>Click <strong>＋</strong> on a station to add
+                                it.</span>
+                        </li>
+                    </ul>
+                </div>
+            </section>
+
+        </main>
+
+    </div><!-- /#app -->
+
+    <!-- ======= Add / Edit Modal ======= -->
+    <div class="modal-backdrop" id="stationModal" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="modalTitle">Add Station</span>
+                <button class="btn btn-ghost btn-icon" id="modalClose" title="Close">✕</button>
+            </div>
+            <div class="modal-body">
+                <input type="hidden" id="modalMode" value="add">
+                <div class="field">
+                    <label for="modalName">Station Name *</label>
+                    <input type="text" id="modalName" placeholder="e.g. Radio Vienna" required>
+                </div>
+                <div class="field">
+                    <label for="modalUrl">Stream URL *</label>
+                    <input type="url" id="modalUrl" placeholder="https://stream.example.com/live.mp3" required>
+                </div>
+                <div class="field">
+                    <label for="modalCategory">Category</label>
+                    <input type="text" id="modalCategory" list="modalCategoryList" placeholder="e.g. Favourites">
+                    <datalist id="modalCategoryList"></datalist>
+                </div>
+                <div class="field">
+                    <label for="modalIcon">Icon URL (optional)</label>
+                    <input type="url" id="modalIcon" placeholder="https://example.com/icon.png">
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" id="modalCancelBtn">Cancel</button>
+                <button class="btn btn-primary" id="modalSaveBtn">Save Station</button>
             </div>
         </div>
     </div>
+
+    <!-- ======= Toast ======= -->
+    <div class="toast" id="toast"></div>
+
+    <script src="/static/script.js"></script>
 </body>
 
 </html>
