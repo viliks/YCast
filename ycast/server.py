@@ -136,6 +136,20 @@ def upstream(path):
     logging.error("Unhandled upstream query (/setupapp/%s)", path)
     abort(404)
 
+
+def _is_valid_bookmark_item(entry):
+    """Validate that a bookmark JSON entry has the required fields and types."""
+    if not isinstance(entry, dict):
+        return False
+    for key in ('description', 'name', 'url'):
+        if not isinstance(entry.get(key), str):
+            return False
+    icon = entry.get('icon')
+    if icon is not None and not isinstance(icon, str):
+        return False
+    return True
+
+
 @app.route('/control/filter/<path:item>',
            methods=['POST','GET'])
 def set_filters(item):
@@ -150,23 +164,22 @@ def set_filters(item):
         myfilter=my_filter.get_limit_list()
         update_limits=True
     if request.method == 'POST':
-        content_type = request.headers.get('Content-Type')
-        if (content_type == 'application/json'):
-            json = request.json
-        else:
-            return  abort(400,'Content-Type not supported!: ' + item)
+        if not request.is_json:
+            return abort(400, 'Content-Type not supported!: ' + item)
+        data = request.get_json(silent=True)
+        if not isinstance(data, dict):
+            return abort(400, 'Invalid JSON payload: expected object')
         if update_limits:
-            myfilter=my_filter.set_limits(json)
+            myfilter = my_filter.set_limits(data)
         else:
-            for j in json:
+            for key, value in data.items():
                 # Attribute with null value removes item from the list otherwise add the attribute or update the value
-                if json[j] == None:
-                    myfilter.pop(j, None)
+                if value is None:
+                    myfilter.pop(key, None)
                 else:
-                    myfilter[j]=json[j]
+                    myfilter[key] = value
         my_filter.write_filter_config()
-    json=flask.jsonify(myfilter)
-    return json
+    return flask.jsonify(myfilter)
 
 @app.route('/api/<path:path>',
            methods=['GET', 'POST'])
@@ -221,12 +234,12 @@ def landing_api(path):
                 return flask.jsonify(categories)
 
     if request.method == 'POST':
-            content_type = request.headers.get('Content-Type')
-            if (content_type == 'application/json'):
-                json = request.json
-                return flask.jsonify(my_stations.putBookmarkJson(json))
-            else:
-                return  abort(400,'Content-Type not supported!: ' + path)
+        if not request.is_json:
+            return abort(400, 'Content-Type not supported!: ' + path)
+        data = request.get_json(silent=True)
+        if not isinstance(data, list) or not all(_is_valid_bookmark_item(entry) for entry in data):
+            return abort(400, 'Invalid JSON payload: expected list of bookmark objects')
+        return flask.jsonify(my_stations.putBookmarkJson(data))
 
     return abort(400,'Not implemented: ' + path)
 

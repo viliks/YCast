@@ -1,4 +1,3 @@
-import json
 import logging
 import os
 import unittest
@@ -235,6 +234,53 @@ class MyTestCase(unittest.TestCase):
             resp = client.get('/setupapp/grundig/asp/BrowseXML/Search.asp?search=RB_lg8A3gYBEeiul1JUO-BMgQ==')
             self.assertEqual(resp.status_code, 200)
             self.assertIn(b'Target Station', resp.data)
+
+    def test_radiobrowser_invalid_json_and_types(self):
+        from unittest.mock import Mock, patch
+
+        bad_response = Mock()
+        bad_response.status_code = 200
+        bad_response.json.side_effect = ValueError('Expecting value')
+        with patch('ycast.radiobrowser.requests.get', return_value=bad_response) as mock_get:
+            self.assertEqual(radiobrowser.request('countries'), {})
+            self.assertEqual(radiobrowser._request_list('countries'), [])
+            self.assertEqual(mock_get.call_args.kwargs.get('timeout'), radiobrowser.REQUEST_TIMEOUT)
+
+        dict_response = Mock()
+        dict_response.status_code = 200
+        dict_response.json.return_value = {'error': 'unexpected'}
+        with patch('ycast.radiobrowser.requests.get', return_value=dict_response):
+            self.assertEqual(radiobrowser.get_country_directories(), [])
+
+    def test_server_json_validation(self):
+        from unittest.mock import patch
+        from ycast import server
+
+        client = server.app.test_client()
+
+        # Malformed JSON -> 400
+        resp = client.post('/control/filter/blacklist', data='{bad', content_type='application/json')
+        self.assertEqual(resp.status_code, 400)
+
+        # Wrong JSON type (array instead of object) -> 400
+        resp = client.post('/control/filter/blacklist', data='["a"]', content_type='application/json')
+        self.assertEqual(resp.status_code, 400)
+
+        # Bookmark endpoint with invalid payload -> 400
+        resp = client.post('/api/bookmarks', data='{"name": "x"}', content_type='application/json')
+        self.assertEqual(resp.status_code, 400)
+        resp = client.post('/api/bookmarks', data='[{"name": "x"}]', content_type='application/json')
+        self.assertEqual(resp.status_code, 400)
+
+        # Content-Type with charset should be accepted on valid payload
+        with patch('ycast.my_stations.putBookmarkJson', return_value=[]) as mock_put:
+            resp = client.post(
+                '/api/bookmarks',
+                data='[{"description": "Pop", "name": "Test", "url": "http://example.com", "icon": null}]',
+                content_type='application/json; charset=utf-8',
+            )
+            self.assertEqual(resp.status_code, 200)
+            mock_put.assert_called_once()
 
 
 if __name__ == '__main__':

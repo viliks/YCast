@@ -1,5 +1,4 @@
 import base64
-import json
 import uuid
 
 import requests
@@ -12,8 +11,9 @@ from ycast.my_filter import check_station, begin_filter, end_filter, get_limit
 from ycast.generic import get_json_attr
 from unidecode import unidecode
 
-API_ENDPOINT = "http://de1.api.radio-browser.info"
+API_ENDPOINT = "https://de1.api.radio-browser.info"
 ID_PREFIX = "RB"
+REQUEST_TIMEOUT = 10
 
 station_cache = {}
 
@@ -23,15 +23,16 @@ class Station:
         self.stationuuid = generic.get_json_attr(station_json, 'stationuuid')
         self.id = generic.generate_stationid_with_prefix(
             base64.urlsafe_b64encode(uuid.UUID(self.stationuuid).bytes).decode(), ID_PREFIX)
-        self.name = unidecode(generic.get_json_attr(station_json, 'name'))
+        self.name = unidecode(generic.get_json_attr(station_json, 'name') or '')
 
         self.url = generic.get_json_attr(station_json, 'url_resolved')
         if not self.url:
             self.url = generic.get_json_attr(station_json, 'url')
 
         self.icon = generic.get_json_attr(station_json, 'favicon')
-        self.description = unidecode(generic.get_json_attr(station_json, 'tags'))
-        self.tags = generic.get_json_attr(station_json, 'tags').split(',')
+        tags_raw = generic.get_json_attr(station_json, 'tags') or ''
+        self.description = unidecode(tags_raw)
+        self.tags = tags_raw.split(',')
         self.countrycode = generic.get_json_attr(station_json, 'countrycode')
         self.language = generic.get_json_attr(station_json, 'language')
         self.languagecodes = generic.get_json_attr(station_json, 'languagecodes')
@@ -49,9 +50,11 @@ class Station:
     def get_playable_url(self):
         try:
             playable_url_json = request('url/' + str(self.stationuuid))
-            self.url = playable_url_json['url']
-
-        except (IndexError, KeyError):
+            if isinstance(playable_url_json, dict) and playable_url_json.get('url'):
+                self.url = playable_url_json['url']
+            else:
+                logging.error("Could not retrieve first playlist item for station with id '%s'", self.stationuuid)
+        except (IndexError, KeyError, TypeError):
             logging.error("Could not retrieve first playlist item for station with id '%s'", self.stationuuid)
 
 
@@ -59,14 +62,27 @@ def request(url):
     logging.debug("Radiobrowser API request: %s", url)
     headers = {'content-type': 'application/json', 'User-Agent': generic.USER_AGENT + '/' + __version__}
     try:
-        response = requests.get(API_ENDPOINT + '/json/' + url, headers=headers)
-    except requests.exceptions.ConnectionError as err:
+        response = requests.get(API_ENDPOINT + '/json/' + url, headers=headers, timeout=REQUEST_TIMEOUT)
+    except requests.exceptions.RequestException as err:
         logging.error("Connection to Radiobrowser API failed (%s)", err)
         return {}
     if response.status_code != 200:
         logging.error("Could not fetch data from Radiobrowser API (HTML status %s)", response.status_code)
         return {}
-    return response.json()
+    try:
+        return response.json()
+    except ValueError as err:
+        logging.error("Invalid JSON received from Radiobrowser API (%s)", err)
+        return {}
+
+
+def _request_list(url):
+    data = request(url)
+    if isinstance(data, list):
+        return data
+    if data:
+        logging.error("Unexpected JSON type from Radiobrowser API (expected list, got %s)", type(data).__name__)
+    return []
 
 
 def get_station_by_id(vtune_id):
@@ -81,8 +97,8 @@ def get_station_by_id(vtune_id):
     except (ValueError, TypeError):
         return None
     # no item in cache, do request
-    station_json = request('stations/byuuid?uuids=' + uid)
-    if station_json and len(station_json):
+    station_json = _request_list('stations/byuuid?uuids=' + uid)
+    if station_json and isinstance(station_json[0], dict):
         station = Station(station_json[0])
         if station:
             station_cache[station.id] = station
@@ -95,8 +111,10 @@ def get_country_directories():
     apicall = 'countries'
     if not get_limit('SHOW_BROKEN_STATIONS'):
         apicall += '?hidebroken=true'
-    countries_raw = request(apicall)
+    countries_raw = _request_list(apicall)
     for country_raw in countries_raw:
+        if not isinstance(country_raw, dict):
+            continue
         if get_json_attr(country_raw, 'name') and get_json_attr(country_raw, 'stationcount') and \
                 int(get_json_attr(country_raw, 'stationcount')) > get_limit('MINIMUM_COUNT_COUNTRY'):
             if my_filter.chk_parameter('country', get_json_attr(country_raw, 'name')):
@@ -110,8 +128,10 @@ def get_language_directories():
     apicall = 'languages'
     if not get_limit('SHOW_BROKEN_STATIONS'):
         apicall += '?hidebroken=true'
-    languages_raw = request(apicall)
+    languages_raw = _request_list(apicall)
     for language_raw in languages_raw:
+        if not isinstance(language_raw, dict):
+            continue
         if get_json_attr(language_raw, 'name') and get_json_attr(language_raw, 'stationcount') and \
                 int(get_json_attr(language_raw, 'stationcount')) > get_limit('MINIMUM_COUNT_LANGUAGE'):
             if my_filter.chk_parameter('languagecodes', get_json_attr(language_raw, 'iso_639')):
@@ -126,8 +146,10 @@ def get_genre_directories():
     apicall = 'tags'
     if not get_limit('SHOW_BROKEN_STATIONS'):
         apicall += '?hidebroken=true'
-    genres_raw = request(apicall)
+    genres_raw = _request_list(apicall)
     for genre_raw in genres_raw:
+        if not isinstance(genre_raw, dict):
+            continue
         if get_json_attr(genre_raw, 'name') and get_json_attr(genre_raw, 'stationcount') and \
                 int(get_json_attr(genre_raw, 'stationcount')) > get_limit('MINIMUM_COUNT_GENRE'):
             if my_filter.chk_parameter('tags', get_json_attr(genre_raw, 'name')):
@@ -141,9 +163,9 @@ def get_stations_by_country(country):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = request('stations/search?order=name&reverse=false&countryExact=true&country=' + str(country))
+    stations_list_json = _request_list('stations/search?order=name&reverse=false&countryExact=true&country=' + str(country))
     for station_json in stations_list_json:
-        if check_station(station_json):
+        if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
             station_cache[cur_station.id] = cur_station
             stations.append(cur_station)
@@ -156,9 +178,9 @@ def get_stations_by_language(language):
     station_cache.clear()
     stations = []
     stations_list_json = \
-        request('stations/search?order=name&reverse=false&languageExact=true&language=' + str(language))
+        _request_list('stations/search?order=name&reverse=false&languageExact=true&language=' + str(language))
     for station_json in stations_list_json:
-        if check_station(station_json):
+        if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
             station_cache[cur_station.id] = cur_station
             stations.append(cur_station)
@@ -170,9 +192,9 @@ def get_stations_by_genre(genre):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = request('stations/search?order=name&reverse=false&tagExact=true&tag=' + str(genre))
+    stations_list_json = _request_list('stations/search?order=name&reverse=false&tagExact=true&tag=' + str(genre))
     for station_json in stations_list_json:
-        if check_station(station_json):
+        if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
             station_cache[cur_station.id] = cur_station
             stations.append(cur_station)
@@ -184,9 +206,9 @@ def get_stations_by_votes(limit=get_limit('DEFAULT_STATION_LIMIT')):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = request('stations?order=votes&reverse=true&limit=' + str(limit))
+    stations_list_json = _request_list('stations?order=votes&reverse=true&limit=' + str(limit))
     for station_json in stations_list_json:
-        if check_station(station_json):
+        if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
             station_cache[cur_station.id] = cur_station
             stations.append(cur_station)
@@ -198,9 +220,9 @@ def search(name, limit=get_limit('DEFAULT_STATION_LIMIT')):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = request('stations/search?order=name&reverse=false&limit=' + str(limit) + '&name=' + str(name))
+    stations_list_json = _request_list('stations/search?order=name&reverse=false&limit=' + str(limit) + '&name=' + str(name))
     for station_json in stations_list_json:
-        if check_station(station_json):
+        if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
             station_cache[cur_station.id] = cur_station
             stations.append(cur_station)
