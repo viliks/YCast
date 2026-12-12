@@ -56,12 +56,14 @@ RUN if [ -f /build/context/bootstrap.sh ]; then \
 # ==============================================================================
 FROM alpine:latest
 
-# Install python3 runtime, runtime libraries for Pillow (jpeg and zlib), and su-exec for privilege drop
+# Install python3 runtime, runtime libraries for Pillow (jpeg and zlib), su-exec, and libcap-setcap
 RUN apk add --no-cache \
     python3 \
     jpeg \
     zlib \
-    su-exec
+    su-exec \
+    libcap-setcap && \
+    setcap 'cap_net_bind_service=+ep' "$(readlink -f /usr/bin/python3)"
 
 # Copy target packages and bootstrap.sh from the builder
 COPY --from=builder /opt/ycast/packages /opt/ycast/packages
@@ -79,7 +81,7 @@ RUN chmod -R a+rX /opt/ycast/packages && chmod a+rx /opt/bootstrap.sh
 ENV YC_VERSION=master \
     YC_STATIONS=/opt/ycast/var/stations.yml \
     YC_DEBUG=OFF \
-    YC_PORT=8010 \
+    YC_PORT=80 \
     YC_VAR_PATH=/opt/ycast/var \
     PUID=1000 \
     PGID=1000 \
