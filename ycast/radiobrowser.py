@@ -71,13 +71,15 @@ def request(url):
 
 def get_station_by_id(vtune_id):
     global station_cache
+    station = station_cache.get(vtune_id)
+    if station:
+        return station
     # decode
-    uidbase64 = generic.get_stationid_without_prefix(vtune_id)
-    uid = str(uuid.UUID(base64.urlsafe_b64decode(uidbase64).hex()))
-    if station_cache:
-        station = station_cache[vtune_id]
-        if station:
-            return station
+    try:
+        uidbase64 = generic.get_stationid_without_prefix(vtune_id)
+        uid = str(uuid.UUID(base64.urlsafe_b64decode(uidbase64).hex()))
+    except (ValueError, TypeError):
+        return None
     # no item in cache, do request
     station_json = request('stations/byuuid?uuids=' + uid)
     if station_json and len(station_json):

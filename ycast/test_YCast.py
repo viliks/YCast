@@ -178,6 +178,64 @@ class MyTestCase(unittest.TestCase):
         result = my_recentlystation.get_stations_by_vote()
         assert len(result) == 5
 
+    def test_get_station_by_id_cache_miss(self):
+        from unittest.mock import patch
+        from ycast import server
+
+        other_station = radiobrowser.Station({
+            'stationuuid': '00000000-0000-0000-0000-000000000001',
+            'name': 'Other Station',
+            'url_resolved': 'http://example.com/other',
+            'favicon': '',
+            'tags': 'pop',
+            'countrycode': 'DE',
+            'language': 'german',
+            'languagecodes': 'de',
+            'votes': 10,
+            'codec': 'MP3',
+            'bitrate': 128,
+        })
+        target_json = [{
+            'stationuuid': '960f00de-0601-11e8-ae97-52543be04c81',
+            'name': 'Target Station',
+            'url_resolved': 'http://example.com/target',
+            'favicon': '',
+            'tags': 'rock',
+            'countrycode': 'DE',
+            'language': 'german',
+            'languagecodes': 'de',
+            'votes': 20,
+            'codec': 'MP3',
+            'bitrate': 128,
+        }]
+
+        radiobrowser.station_cache.clear()
+        radiobrowser.station_cache[other_station.id] = other_station
+
+        with patch('ycast.radiobrowser.request', return_value=target_json) as mock_req:
+            station = radiobrowser.get_station_by_id('RB_lg8A3gYBEeiul1JUO-BMgQ==')
+            self.assertIsNotNone(station)
+            self.assertEqual(station.name, 'Target Station')
+            mock_req.assert_called_once_with('stations/byuuid?uuids=960f00de-0601-11e8-ae97-52543be04c81')
+
+        # Invalid RB_ ID should return None instead of raising
+        self.assertIsNone(radiobrowser.get_station_by_id('RB_not_valid_base64'))
+
+        # Grundig search endpoint with populated cache missing the requested ID
+        radiobrowser.station_cache.clear()
+        radiobrowser.station_cache[other_station.id] = other_station
+
+        def fake_request(url):
+            if url.startswith('url/'):
+                return {'url': 'http://example.com/target'}
+            return target_json
+
+        with patch('ycast.radiobrowser.request', side_effect=fake_request):
+            client = server.app.test_client()
+            resp = client.get('/setupapp/grundig/asp/BrowseXML/Search.asp?search=RB_lg8A3gYBEeiul1JUO-BMgQ==')
+            self.assertEqual(resp.status_code, 200)
+            self.assertIn(b'Target Station', resp.data)
+
 
 if __name__ == '__main__':
     unittest.main()
