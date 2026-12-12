@@ -331,19 +331,28 @@ function saveModalStation() {
 
 // ── Category Datalists ────────────────────────────────────────
 
-function rebuildCategoryLists() {
-    const categories = [...new Set(bookmarkData.map(s => s.description).filter(Boolean))];
-    const ids = ['categoryList', 'modalCategoryList'];
+async function rebuildCategoryLists() {
+    try {
+        const response = await fetch('/api/all_categories');
+        if (!response.ok) {
+            throw new Error('Failed to fetch all categories');
+        }
+        const categories = await response.json();
+        const ids = ['categoryList', 'modalCategoryList'];
 
-    ids.forEach(id => {
-        const dl = document.getElementById(id);
-        dl.innerHTML = '';
-        categories.forEach(cat => {
-            const opt = document.createElement('option');
-            opt.value = cat;
-            dl.appendChild(opt);
+        ids.forEach(id => {
+            const dl = document.getElementById(id);
+            dl.innerHTML = '';
+            categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat;
+                dl.appendChild(opt);
+            });
         });
-    });
+    } catch (error) {
+        console.error("Error rebuilding category lists:", error);
+        // Fallback or display error state if necessary
+    }
 }
 
 // ── Param list (Language / Country) ──────────────────────────

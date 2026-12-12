@@ -97,3 +97,12 @@ def putBookmarkJson(elements):
 
     generic.write_yaml_file(generic.get_stations_file(),newDict)
     return elements
+
+def get_all_categories():
+    """
+    Returns a list of all category names present in the station data.
+    """
+    my_stations_yaml = get_stations_yaml()
+    if my_stations_yaml and isinstance(my_stations_yaml, dict):
+        return list(my_stations_yaml.keys())
+    return []

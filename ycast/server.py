@@ -215,6 +215,11 @@ def landing_api(path):
                     directories_dict.append(directory.to_dict())
                 return flask.jsonify(directories_dict)
 
+        if path == 'all_categories':
+            categories = my_stations.get_all_categories()
+            if categories is not None:
+                return flask.jsonify(categories)
+
     if request.method == 'POST':
             content_type = request.headers.get('Content-Type')
             if (content_type == 'application/json'):

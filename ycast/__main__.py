@@ -14,7 +14,8 @@ def handler(signum, frame):
     logging.info('Signal received: rereading filter config')
     from ycast.my_filter import init_filter_file
     init_filter_file()
-signal.signal(signal.SIGHUP, handler)
+if hasattr(signal, 'SIGHUP'):
+    signal.signal(signal.SIGHUP, handler)
 
 def launch_server():
     parser = argparse.ArgumentParser(description='vTuner API emulation')

@@ -6,3 +6,6 @@ dist
 *.iml
 *.pyc
 var/
+Lib/
+Scripts/
+pyvenv.cfg
