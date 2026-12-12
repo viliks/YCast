@@ -6,10 +6,12 @@
 
 // ── State ────────────────────────────────────────────────────
 let bookmarkData = [];   // [{name, url, icon, description}]
+let currentStreamUrl = '';
 
 // ── Init ─────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
     initControls();
+    initPlayer();
     loadDirectoryStations('recently', '');
     loadBookmarks();
 });
@@ -110,9 +112,15 @@ function renderDirectoryList(stations) {
                     <div class="station-card-meta">${escHtml(station.description || '')}</div>
                 </div>
                 <div class="station-card-actions">
+                    <button class="btn btn-play btn-icon" data-stream-url="${escHtml(station.url || '')}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
                     <button class="btn btn-add btn-icon" title="Add to Bookmarks">＋</button>
                 </div>
             </div>`;
+
+        li.querySelector('.btn-play').addEventListener('click', (e) => {
+            e.stopPropagation();
+            togglePlayStation(station);
+        });
 
         li.querySelector('.btn-add').addEventListener('click', (e) => {
             e.stopPropagation();
@@ -122,6 +130,7 @@ function renderDirectoryList(stations) {
         list.appendChild(li);
     });
 
+    syncPlayButtons();
     updateCount('stationcount', stations.length, stations.length);
 }
 
@@ -153,6 +162,7 @@ function renderBookmarkList(stations) {
         list.appendChild(li);
     });
 
+    syncPlayButtons();
     updateCount('bmcount', stations.length, stations.length);
 }
 
@@ -172,10 +182,16 @@ function buildBookmarkItem(station, idx) {
                 </div>
             </div>
             <div class="station-card-actions">
+                <button class="btn btn-play btn-icon" data-stream-url="${escHtml(station.url || '')}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
                 <button class="btn btn-ghost btn-icon" title="Edit station" aria-label="Edit ${escHtml(station.name)}">✏️</button>
                 <button class="btn btn-delete btn-icon" title="Remove bookmark" aria-label="Remove ${escHtml(station.name)}">🗑</button>
             </div>
         </div>`;
+
+    li.querySelector('.btn-play').addEventListener('click', (e) => {
+        e.stopPropagation();
+        togglePlayStation(station);
+    });
 
     li.querySelector('.btn-ghost').addEventListener('click', (e) => {
         e.stopPropagation();
@@ -370,6 +386,97 @@ function fetchParamList(category) {
             });
         })
         .catch(console.error);
+}
+
+// ── Audio Player ──────────────────────────────────────────────
+
+function initPlayer() {
+    const audio = document.getElementById('audioPlayer');
+    const stopBtn = document.getElementById('playerStopBtn');
+
+    stopBtn.addEventListener('click', stopPlayback);
+
+    audio.addEventListener('pause', () => {
+        syncPlayButtons();
+    });
+
+    audio.addEventListener('play', () => {
+        syncPlayButtons();
+    });
+
+    audio.addEventListener('ended', () => {
+        stopPlayback();
+    });
+
+    audio.addEventListener('error', () => {
+        if (currentStreamUrl) {
+            showToast('Stream playback failed in browser', 'error');
+            stopPlayback();
+        }
+    });
+}
+
+function isHttpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url.trim());
+}
+
+function togglePlayStation(station) {
+    const audio = document.getElementById('audioPlayer');
+    const playerBar = document.getElementById('playerBar');
+    const nameEl = document.getElementById('playerStationName');
+    const url = (station?.url || '').trim();
+
+    if (!isHttpUrl(url)) {
+        showToast('Invalid stream URL', 'error');
+        return;
+    }
+
+    if (currentStreamUrl === url && !audio.paused) {
+        stopPlayback();
+        return;
+    }
+
+    currentStreamUrl = url;
+    nameEl.textContent = station.name || 'Playing stream';
+    nameEl.title = station.name || '';
+    playerBar.hidden = false;
+
+    audio.src = url;
+    audio.play()
+        .then(() => {
+            syncPlayButtons();
+        })
+        .catch(() => {
+            showToast('Could not play stream in browser', 'error');
+            stopPlayback();
+        });
+    syncPlayButtons();
+}
+
+function stopPlayback() {
+    const audio = document.getElementById('audioPlayer');
+    const playerBar = document.getElementById('playerBar');
+
+    currentStreamUrl = '';
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    playerBar.hidden = true;
+    syncPlayButtons();
+}
+
+function syncPlayButtons() {
+    const audio = document.getElementById('audioPlayer');
+    const isPlaying = Boolean(currentStreamUrl) && !audio.paused;
+
+    document.querySelectorAll('.btn-play').forEach(btn => {
+        const active = isPlaying && btn.dataset.streamUrl === currentStreamUrl;
+        btn.classList.toggle('is-playing', active);
+        btn.textContent = active ? '⏹' : '▶';
+        btn.title = active ? 'Stop playback' : 'Play station';
+        const card = btn.closest('.station-card');
+        if (card) card.classList.toggle('is-playing', active);
+    });
 }
 
 // ── Helpers ───────────────────────────────────────────────────

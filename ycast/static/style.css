@@ -64,10 +64,42 @@ body {
 .navbar {
     display: flex;
     align-items: center;
+    flex-wrap: wrap;
     gap: 1rem;
     padding: 1rem 0;
     border-bottom: 1px solid var(--border);
     margin-bottom: 1.5rem;
+}
+
+.navbar-player {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    padding: 0.35rem 0.6rem;
+    max-width: 100%;
+}
+
+.navbar-player[hidden] {
+    display: none;
+}
+
+.player-station-name {
+    font-size: 0.8rem;
+    font-weight: 500;
+    color: var(--text-primary);
+    max-width: 180px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#audioPlayer {
+    height: 30px;
+    max-width: 240px;
 }
 
 .navbar-brand {
@@ -304,7 +336,8 @@ body {
     transition: opacity var(--transition);
 }
 
-.station-card:hover .station-card-actions {
+.station-card:hover .station-card-actions,
+.station-card.is-playing .station-card-actions {
     opacity: 1;
 }
 
@@ -377,6 +410,18 @@ body {
 
 .btn-delete:hover {
     background: var(--danger);
+    color: #fff;
+}
+
+.btn-play {
+    background: var(--accent-dim);
+    color: var(--accent-soft);
+    border: 1px solid rgba(124, 106, 247, 0.3);
+}
+
+.btn-play:hover,
+.btn-play.is-playing {
+    background: var(--accent);
     color: #fff;
 }
 
