@@ -11,6 +11,30 @@ limit_defs_bool ={ 'SHOW_BROKEN_STATIONS' : False}
 parameter_failed_list = {}
 count_used = 0
 count_hit = 0
+country_name_map = {}
+_country_resolver = None
+
+
+def set_country_map(mapping):
+    global country_name_map
+    country_name_map = dict(mapping)
+
+
+def set_country_resolver(resolver):
+    global _country_resolver
+    _country_resolver = resolver
+
+
+def _get_station_attr(station_json, param_name):
+    val = get_json_attr(station_json, param_name)
+    if val is None and param_name == 'country':
+        code = get_json_attr(station_json, 'countrycode')
+        if code:
+            code_upper = str(code).upper()
+            if code_upper not in country_name_map and _country_resolver is not None:
+                _country_resolver()
+            val = country_name_map.get(code_upper)
+    return val
 
 def init_filter_file():
     global white_list, black_list, limit_list
@@ -118,7 +142,7 @@ def check_station(station_json):
 # oder verknüpft
     if black_list:
         for param_name in black_list:
-            val = get_json_attr(station_json, param_name)
+            val = _get_station_attr(station_json, param_name)
             if verify_value(black_list[param_name], val):
                 parameter_failed_evt(param_name)
 #                logging.debug("FAIL '%s' blacklist failed on '%s' '%s' == '%s'",
@@ -128,7 +152,7 @@ def check_station(station_json):
     # und verknüpft
     if white_list:
         for param_name in white_list:
-            val = get_json_attr(station_json, param_name)
+            val = _get_station_attr(station_json, param_name)
             if val is not None:
                 # attribut in json vorhanden
                 if not verify_value(white_list[param_name], val):

@@ -252,6 +252,53 @@ class MyTestCase(unittest.TestCase):
         with patch('ycast.radiobrowser.requests.get', return_value=dict_response):
             self.assertEqual(radiobrowser.get_country_directories(), [])
 
+    def test_radiobrowser_query_encoding_and_headers(self):
+        from unittest.mock import Mock, patch
+
+        ok_response = Mock()
+        ok_response.status_code = 200
+        ok_response.json.return_value = []
+        with patch('ycast.radiobrowser.requests.get', return_value=ok_response) as mock_get:
+            radiobrowser.search('Rock & Pop #1?')
+            called_url = mock_get.call_args.args[0]
+            called_headers = mock_get.call_args.kwargs['headers']
+            self.assertIn('name=Rock%20%26%20Pop%20%231%3F', called_url)
+            self.assertEqual(called_headers.get('Accept'), 'application/json')
+            self.assertNotIn('content-type', called_headers)
+
+    def test_filter_country_fallback_without_deprecated_field(self):
+        from unittest.mock import patch
+
+        station_de = {'name': 'DE Station', 'countrycode': 'DE'}
+        station_nl = {'name': 'NL Station', 'countrycode': 'NL'}
+
+        saved_white = dict(my_filter.white_list)
+        saved_black = dict(my_filter.black_list)
+        saved_map = dict(my_filter.country_name_map)
+        try:
+            my_filter.set_country_map({})
+            radiobrowser._country_lookup_attempted = False
+            countries_payload = [
+                {'name': 'Germany', 'iso_3166_1': 'DE', 'stationcount': 100},
+                {'name': 'Netherlands', 'iso_3166_1': 'NL', 'stationcount': 50},
+            ]
+            with patch('ycast.radiobrowser._request_list', return_value=countries_payload) as mock_countries:
+                my_filter.white_list = {'country': 'Germany'}
+                my_filter.black_list = {}
+                self.assertTrue(my_filter.check_station(station_de))
+                self.assertFalse(my_filter.check_station(station_nl))
+                mock_countries.assert_called_once_with('countries')
+
+                my_filter.white_list = {}
+                my_filter.black_list = {'country': 'Netherlands'}
+                self.assertTrue(my_filter.check_station(station_de))
+                self.assertFalse(my_filter.check_station(station_nl))
+        finally:
+            my_filter.white_list = saved_white
+            my_filter.black_list = saved_black
+            my_filter.set_country_map(saved_map)
+            radiobrowser._country_lookup_attempted = False
+
     def test_server_json_validation(self):
         from unittest.mock import patch
         from ycast import server

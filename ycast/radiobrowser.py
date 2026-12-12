@@ -1,4 +1,5 @@
 import base64
+from urllib.parse import quote
 import uuid
 
 import requests
@@ -60,7 +61,7 @@ class Station:
 
 def request(url):
     logging.debug("Radiobrowser API request: %s", url)
-    headers = {'content-type': 'application/json', 'User-Agent': generic.USER_AGENT + '/' + __version__}
+    headers = {'Accept': 'application/json', 'User-Agent': generic.USER_AGENT + '/' + __version__}
     try:
         response = requests.get(API_ENDPOINT + '/json/' + url, headers=headers, timeout=REQUEST_TIMEOUT)
     except requests.exceptions.RequestException as err:
@@ -106,12 +107,39 @@ def get_station_by_id(vtune_id):
     return None
 
 
+_country_lookup_attempted = False
+
+
+def _update_country_map(countries_raw):
+    mapping = {}
+    for country_raw in countries_raw:
+        if isinstance(country_raw, dict):
+            code = get_json_attr(country_raw, 'iso_3166_1')
+            name = get_json_attr(country_raw, 'name')
+            if code and name:
+                mapping[str(code).upper()] = name
+    if mapping:
+        my_filter.set_country_map(mapping)
+
+
+def _resolve_countries():
+    global _country_lookup_attempted
+    if _country_lookup_attempted:
+        return
+    _country_lookup_attempted = True
+    _update_country_map(_request_list('countries'))
+
+
+my_filter.set_country_resolver(_resolve_countries)
+
+
 def get_country_directories():
     country_directories = []
     apicall = 'countries'
     if not get_limit('SHOW_BROKEN_STATIONS'):
         apicall += '?hidebroken=true'
     countries_raw = _request_list(apicall)
+    _update_country_map(countries_raw)
     for country_raw in countries_raw:
         if not isinstance(country_raw, dict):
             continue
@@ -163,7 +191,8 @@ def get_stations_by_country(country):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = _request_list('stations/search?order=name&reverse=false&countryExact=true&country=' + str(country))
+    stations_list_json = _request_list(
+        'stations/search?order=name&reverse=false&countryExact=true&country=' + quote(str(country), safe=''))
     for station_json in stations_list_json:
         if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
@@ -177,8 +206,8 @@ def get_stations_by_language(language):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = \
-        _request_list('stations/search?order=name&reverse=false&languageExact=true&language=' + str(language))
+    stations_list_json = _request_list(
+        'stations/search?order=name&reverse=false&languageExact=true&language=' + quote(str(language), safe=''))
     for station_json in stations_list_json:
         if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
@@ -192,7 +221,8 @@ def get_stations_by_genre(genre):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = _request_list('stations/search?order=name&reverse=false&tagExact=true&tag=' + str(genre))
+    stations_list_json = _request_list(
+        'stations/search?order=name&reverse=false&tagExact=true&tag=' + quote(str(genre), safe=''))
     for station_json in stations_list_json:
         if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
@@ -220,7 +250,8 @@ def search(name, limit=get_limit('DEFAULT_STATION_LIMIT')):
     begin_filter()
     station_cache.clear()
     stations = []
-    stations_list_json = _request_list('stations/search?order=name&reverse=false&limit=' + str(limit) + '&name=' + str(name))
+    stations_list_json = _request_list(
+        'stations/search?order=name&reverse=false&limit=' + str(limit) + '&name=' + quote(str(name), safe=''))
     for station_json in stations_list_json:
         if isinstance(station_json, dict) and check_station(station_json):
             cur_station = Station(station_json)
