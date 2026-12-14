@@ -2,7 +2,7 @@ import logging
 import re
 
 import flask
-from flask import Flask, request, url_for, redirect, abort, make_response, render_template
+from flask import Flask, request, url_for, redirect, abort, make_response, render_template, send_from_directory
 
 import ycast.vtuner as vtuner
 import ycast.radiobrowser as radiobrowser
@@ -242,6 +242,11 @@ def landing_api(path):
         return flask.jsonify(my_stations.putBookmarkJson(data))
 
     return abort(400,'Not implemented: ' + path)
+
+
+@app.route('/favicon.ico')
+def favicon():
+    return send_from_directory(app.static_folder, 'favicon.ico', mimetype='image/vnd.microsoft.icon')
 
 
 @app.route('/',
