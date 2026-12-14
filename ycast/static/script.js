@@ -484,7 +484,7 @@ function syncPlayButtons() {
 function stationIcon(iconUrl) {
     if (iconUrl) {
         return `<img class="station-card-icon" src="${escHtml(iconUrl)}" alt="" loading="lazy"
-                     onerror="this.outerHTML='<div class=\'station-card-icon-placeholder\'>📻</div>'">`;
+                     onerror="this.outerHTML='<div class=&quot;station-card-icon-placeholder&quot;>📻</div>'">`;
     }
     return `<div class="station-card-icon-placeholder">📻</div>`;
 }
