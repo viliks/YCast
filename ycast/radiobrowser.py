@@ -133,6 +133,24 @@ def _resolve_countries():
 my_filter.set_country_resolver(_resolve_countries)
 
 
+def _sort_country_directories(country_directories):
+    priority_list = my_filter.get_priority_countries()
+    priority_rank = {}
+    for idx, entry in enumerate(priority_list):
+        key = str(entry).strip()
+        if not key:
+            continue
+        resolved_name = my_filter.country_name_map.get(key.upper(), key)
+        priority_rank.setdefault(resolved_name.casefold(), idx)
+        priority_rank.setdefault(key.casefold(), idx)
+
+    default_rank = len(priority_list)
+    country_directories.sort(
+        key=lambda d: (priority_rank.get(d.name.casefold(), default_rank), d.displayname.casefold())
+    )
+    return country_directories
+
+
 def get_country_directories():
     country_directories = []
     apicall = 'countries'
@@ -148,7 +166,7 @@ def get_country_directories():
             if my_filter.chk_parameter('country', get_json_attr(country_raw, 'name')):
                 country_directories.append(generic.Directory(get_json_attr(country_raw, 'name'),
                                                              get_json_attr(country_raw, 'stationcount')))
-    return country_directories
+    return _sort_country_directories(country_directories)
 
 
 def get_language_directories():
@@ -166,6 +184,7 @@ def get_language_directories():
                 language_directories.append(generic.Directory(get_json_attr(language_raw, 'name'),
                                                               get_json_attr(language_raw, 'stationcount'),
                                                               get_json_attr(language_raw, 'name').title()))
+    language_directories.sort(key=lambda d: d.displayname.casefold())
     return language_directories
 
 

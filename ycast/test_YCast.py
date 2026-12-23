@@ -329,6 +329,51 @@ class MyTestCase(unittest.TestCase):
             self.assertEqual(resp.status_code, 200)
             mock_put.assert_called_once()
 
+    def test_country_directory_sorting(self):
+        from unittest.mock import patch
+
+        saved_white = dict(my_filter.white_list)
+        saved_black = dict(my_filter.black_list)
+        saved_priority = my_filter.get_priority_countries()
+        saved_map = dict(my_filter.country_name_map)
+
+        mock_countries = [
+            {'name': 'Zimbabwe', 'iso_3166_1': 'ZW', 'stationcount': 20},
+            {'name': 'Germany', 'iso_3166_1': 'DE', 'stationcount': 500},
+            {'name': 'austria', 'iso_3166_1': 'AT', 'stationcount': 100},
+            {'name': 'Brazil', 'iso_3166_1': 'BR', 'stationcount': 300},
+            {'name': 'France', 'iso_3166_1': 'FR', 'stationcount': 200},
+            {'name': 'TinyLand', 'iso_3166_1': 'TL', 'stationcount': 1},
+        ]
+
+        try:
+            my_filter.white_list = {}
+            my_filter.black_list = {}
+
+            # Without priority_countries -> purely alphabetical (case-insensitive)
+            my_filter.set_priority_countries([])
+            with patch('ycast.radiobrowser._request_list', return_value=mock_countries):
+                dirs = radiobrowser.get_country_directories()
+            self.assertEqual([d.name for d in dirs], ['austria', 'Brazil', 'France', 'Germany', 'Zimbabwe'])
+
+            # With priority_countries using ISO codes and names -> priority order first, then alphabetical
+            my_filter.set_priority_countries(['DE', 'Austria'])
+            with patch('ycast.radiobrowser._request_list', return_value=mock_countries):
+                dirs = radiobrowser.get_country_directories()
+            self.assertEqual([d.name for d in dirs], ['Germany', 'austria', 'Brazil', 'France', 'Zimbabwe'])
+
+            # Loading priority_countries from filter.yml
+            with patch('ycast.generic.read_yaml_file', return_value={'priority_countries': ['FR', 'Zimbabwe']}):
+                my_filter.init_filter_file()
+            with patch('ycast.radiobrowser._request_list', return_value=mock_countries):
+                dirs = radiobrowser.get_country_directories()
+            self.assertEqual([d.name for d in dirs], ['France', 'Zimbabwe', 'austria', 'Brazil', 'Germany'])
+        finally:
+            my_filter.white_list = saved_white
+            my_filter.black_list = saved_black
+            my_filter.set_priority_countries(saved_priority)
+            my_filter.set_country_map(saved_map)
+
 
 if __name__ == '__main__':
     unittest.main()

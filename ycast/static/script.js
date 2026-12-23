@@ -427,7 +427,9 @@ async function rebuildCategoryLists() {
         if (!response.ok) {
             throw new Error('Failed to fetch all categories');
         }
-        const categories = await response.json();
+        const categories = (await response.json())
+            .slice()
+            .sort((a, b) => String(a).localeCompare(String(b), undefined, { sensitivity: 'base' }));
         const ids = ['categoryList', 'modalCategoryList'];
 
         ids.forEach(id => {
@@ -451,9 +453,19 @@ function fetchParamList(category) {
     fetch(`api/paramlist?category=${encodeURIComponent(category)}`)
         .then(r => r.json())
         .then(data => {
+            // Country order (priority_countries first, then alphabetical) is provided by the backend.
+            const items = (category === 'country')
+                ? data
+                : data.slice().sort((a, b) =>
+                    String(a.displayname || a.name).localeCompare(
+                        String(b.displayname || b.name),
+                        undefined,
+                        { sensitivity: 'base' }
+                    )
+                );
             const dl = document.getElementById('listLangOrCountry');
             dl.innerHTML = '';
-            data.forEach(item => {
+            items.forEach(item => {
                 const opt = document.createElement('option');
                 opt.value = item.name;
                 dl.appendChild(opt);

@@ -6,6 +6,7 @@ from ycast.generic import get_json_attr
 white_list = {'lastcheckok': 1}
 black_list = {}
 limit_list = {}
+priority_countries = []
 limit_defs_int ={ 'MINIMUM_COUNT_GENRE' : 40, 'MINIMUM_COUNT_COUNTRY' : 5, 'MINIMUM_COUNT_LANGUAGE' : 5, 'DEFAULT_STATION_LIMIT' : 200}
 limit_defs_bool ={ 'SHOW_BROKEN_STATIONS' : False}
 parameter_failed_list = {}
@@ -37,7 +38,7 @@ def _get_station_attr(station_json, param_name):
     return val
 
 def init_filter_file():
-    global white_list, black_list, limit_list
+    global white_list, black_list, limit_list, priority_countries
     logging.info('Reading Limits and Filters')
     filter_dictionary = generic.read_yaml_file(generic.get_filter_file())
     if filter_dictionary is None:
@@ -61,10 +62,16 @@ def init_filter_file():
     if 'limits' in filter_dictionary:
         set_limits(filter_dictionary['limits'])
 
+    if 'priority_countries' in filter_dictionary:
+        set_priority_countries(filter_dictionary['priority_countries'])
+    else:
+        priority_countries = []
+
 def write_filter_config():
-    global limit_list
+    global limit_list, priority_countries
     filter_dictionary = {'whitelist': white_list, 'blacklist': black_list}
     if len(limit_list) > 0: filter_dictionary['limits']=limit_list
+    if len(priority_countries) > 0: filter_dictionary['priority_countries']=priority_countries
     generic.write_yaml_file(generic.get_var_path() + '/filter.yml', filter_dictionary)
 
 def begin_filter():
@@ -192,3 +199,21 @@ def set_limits(limits):
         else:
             loggin.error("Invalid limit %s") % l
     return get_limit_list()
+
+
+def get_priority_countries():
+    return list(priority_countries)
+
+
+def set_priority_countries(countries):
+    global priority_countries
+    if countries is None:
+        priority_countries = []
+    elif isinstance(countries, list):
+        priority_countries = [str(c).strip() for c in countries if c is not None and str(c).strip()]
+    elif isinstance(countries, str) and countries.strip():
+        priority_countries = [countries.strip()]
+    else:
+        logging.error("Invalid priority_countries setting: %s", countries)
+        priority_countries = []
+    return get_priority_countries()

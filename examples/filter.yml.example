@@ -28,7 +28,7 @@ whitelist:
 #Filter on any of the country codes specified in this [] list:
   #countrycode: [ "DE","US","NO","GB" ]
 #Filter on any of the language codes specified in this - list:
-  #languagecodes: 
+  #languagecodes:
   # - "en"
   # - "no"
 # Filter on bitrate:
@@ -51,3 +51,11 @@ blacklist:
   #DEFAULT_STATION_LIMIT: 200
 # Include broken stations in the result.
   #SHOW_BROKEN_STATIONS: False
+
+# Countries listed here will appear first (in the given order) when requesting
+# the countries directory. Both full country names (as returned by RadioBrowser)
+# and ISO 3166-1 alpha-2 country codes are supported. All remaining countries
+# are sorted alphabetically afterwards.
+#priority_countries:
+#  - "DE"
+#  - "Austria"
