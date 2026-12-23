@@ -2,13 +2,15 @@
 
 # YCast (advanced)
 
-[![PyPI latest version](https://img.shields.io/pypi/v/ycast?color=success)](https://pypi.org/project/ycast/) [![GitHub latest version](https://img.shields.io/github/v/release/milaq/YCast?color=success&label=github&sort=semver)](https://github.com/milaq/YCast/releases) [![Python version](https://img.shields.io/pypi/pyversions/ycast)](https://www.python.org/downloads/) [![License](https://img.shields.io/pypi/l/ycast)](https://www.gnu.org/licenses/gpl-3.0.en.html) [![GitHub issues](https://img.shields.io/github/issues/milaq/ycast)](https://github.com/milaq/YCast/issues)
+[![GitHub latest version](https://img.shields.io/github/v/release/viliks/YCast?color=success&label=github&sort=semver)](https://github.com/viliks/YCast/releases) [![Python version](https://img.shields.io/pypi/pyversions/ycast)](https://www.python.org/downloads/) [![License](https://img.shields.io/pypi/l/ycast)](https://www.gnu.org/licenses/gpl-3.0.en.html) [![GitHub issues](https://img.shields.io/github/issues/viliks/YCast)](https://github.com/viliks/YCast/issues)
 
-[Download from GitHub](https://github.com/THanika/YCast/releases)
+> Forked from [ThHanika/YCast](https://github.com/ThHanika/YCast) (originally forked from [milaq/YCast](https://github.com/milaq/YCast)). Modified and maintained at [viliks/YCast](https://github.com/viliks/YCast) under GPLv3.
 
-[Issue tracker](https://github.com/THanika/YCast/issues)
+[Download from GitHub](https://github.com/viliks/YCast/releases)
 
-#### pip3 install git+https://github.com/ThHanika/YCast
+[Issue tracker](https://github.com/viliks/YCast/issues)
+
+#### pip3 install git+https://github.com/viliks/YCast
 
 ### The advanced feature:
 * Icons in my favorites list 'stations.yml' (the icon URL can be appended after the pipe character '|')
@@ -17,7 +19,7 @@
 * 5 frequently used radio stations can be selected on the target page (self-learning algorithm based on frequency of station selection)
 * web frontend to setup your favorites
 
-<img src="https://github.com/ThHanika/YCast/blob/master/webFrontEnd.png" width="400">
+<img src="https://github.com/viliks/YCast/blob/master/webFrontEnd.png" width="400">
 
 YCast is a self hosted replacement for the vTuner internet radio service which many AVRs use.
 It emulates a vTuner backend to provide your AVR with the necessary information to play self defined categorized internet radio stations and listen to Radio stations listed in the [Community Radio Browser index](http://www.radio-browser.info).
@@ -38,6 +40,7 @@ Any reported device helps the community to see which AVRs work properly and whic
 
 ### Confirmed working
 
+ * Grundig SONOCLOCK 890 A WEB
  * Denon AVR-X_000 series (AVR-X1000, AVR-2000, AVR-X3000, AVR-X4000)
  * Denon AVR-1912
  * Denon AVR-X2200W

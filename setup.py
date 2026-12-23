@@ -14,7 +14,7 @@ setup(
     long_description=long_description,
     long_description_content_type="text/markdown",
     include_package_data=True,
-    url='https://github.com/milaq/YCast',
+    url='https://github.com/viliks/YCast',
     entry_points={"console_scripts": ["ycast=ycast.__main__:launch_server"]},
     license='GPLv3',
     classifiers=[
