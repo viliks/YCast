@@ -5,6 +5,7 @@
 'use strict';
 
 // ── State ────────────────────────────────────────────────────
+const FILTER_STORAGE_KEY = 'ycast_filters_v1';
 let bookmarkData = [];   // [{name, url, icon, description}]
 let currentStreamUrl = '';
 
@@ -12,7 +13,7 @@ let currentStreamUrl = '';
 window.addEventListener('DOMContentLoaded', () => {
     initControls();
     initPlayer();
-    loadDirectoryStations('recently', '');
+    restoreFiltersAndLoad();
     loadBookmarks();
 });
 
@@ -36,9 +37,15 @@ function initControls() {
             paramIn.value = '';
             loadDirectoryStations(cat, '');
         }
+        saveFilters();
+    });
+
+    paramIn.addEventListener('input', () => {
+        saveFilters();
     });
 
     paramIn.addEventListener('change', () => {
+        saveFilters();
         if (paramIn.value) {
             loadDirectoryStations(srcSel.value, paramIn.value);
         }
@@ -46,20 +53,24 @@ function initControls() {
 
     paramIn.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && paramIn.value) {
+            saveFilters();
             loadDirectoryStations(srcSel.value, paramIn.value);
         }
     });
 
     stSearch.addEventListener('input', () => {
         filterList('stationList', stSearch.value, 'stationcount');
+        saveFilters();
     });
 
     catIn.addEventListener('input', () => {
-        filterBookmarksByCategory(catIn.value);
+        applyBookmarkFilters();
+        saveFilters();
     });
 
     bmSearch.addEventListener('input', () => {
-        filterBookmarksBySearch(bmSearch.value);
+        applyBookmarkFilters();
+        saveFilters();
     });
 
     // Modal
@@ -131,7 +142,7 @@ function renderDirectoryList(stations) {
     });
 
     syncPlayButtons();
-    updateCount('stationcount', stations.length, stations.length);
+    filterList('stationList', document.getElementById('stationsearch').value, 'stationcount');
 }
 
 // ── Bookmarks panel ──────────────────────────────────────────
@@ -163,7 +174,7 @@ function renderBookmarkList(stations) {
     });
 
     syncPlayButtons();
-    updateCount('bmcount', stations.length, stations.length);
+    applyBookmarkFilters();
 }
 
 function buildBookmarkItem(station, idx) {
@@ -268,13 +279,17 @@ function filterList(listId, query, countId) {
     if (countId) updateCount(countId, visible, items.length);
 }
 
-function filterBookmarksByCategory(cat) {
+function applyBookmarkFilters() {
+    const cat = document.getElementById('idcategory').value.trim().toLowerCase();
+    const query = document.getElementById('bmsearch').value.trim().toUpperCase();
     const list = document.getElementById('bookmarkList');
     const items = Array.from(list.querySelectorAll('li[data-category]'));
     let visible = 0;
 
     items.forEach(li => {
-        const match = !cat || li.dataset.category.toLowerCase() === cat.toLowerCase();
+        const catMatch = !cat || li.dataset.category.toLowerCase() === cat;
+        const searchMatch = !query || li.dataset.search.includes(query);
+        const match = catMatch && searchMatch;
         li.hidden = !match;
         if (match) visible++;
     });
@@ -282,8 +297,67 @@ function filterBookmarksByCategory(cat) {
     updateCount('bmcount', visible, items.length);
 }
 
-function filterBookmarksBySearch(query) {
-    filterList('bookmarkList', query, 'bmcount');
+// ── Filter Persistence (localStorage) ─────────────────────────
+
+function saveFilters() {
+    const state = {
+        requestSrc: document.getElementById('idRequestSrc').value,
+        lanOrCount: document.getElementById('idLanOrCountSelect').value,
+        stationSearch: document.getElementById('stationsearch').value,
+        bookmarkCategory: document.getElementById('idcategory').value,
+        bookmarkSearch: document.getElementById('bmsearch').value
+    };
+    try {
+        localStorage.setItem(FILTER_STORAGE_KEY, JSON.stringify(state));
+    } catch {
+        // Ignore storage errors (e.g. private browsing or quota exceeded)
+    }
+}
+
+function loadSavedFilters() {
+    try {
+        const raw = localStorage.getItem(FILTER_STORAGE_KEY);
+        return raw ? JSON.parse(raw) : null;
+    } catch {
+        return null;
+    }
+}
+
+function restoreFiltersAndLoad() {
+    const saved = loadSavedFilters();
+    const srcSel = document.getElementById('idRequestSrc');
+    const paramIn = document.getElementById('idLanOrCountSelect');
+    const stSearch = document.getElementById('stationsearch');
+    const catIn = document.getElementById('idcategory');
+    const bmSearch = document.getElementById('bmsearch');
+
+    if (saved && typeof saved === 'object') {
+        const validSrc = Array.from(srcSel.options).some(opt => opt.value === saved.requestSrc);
+        if (validSrc) srcSel.value = saved.requestSrc;
+        if (typeof saved.stationSearch === 'string') stSearch.value = saved.stationSearch;
+        if (typeof saved.bookmarkCategory === 'string') catIn.value = saved.bookmarkCategory;
+        if (typeof saved.bookmarkSearch === 'string') bmSearch.value = saved.bookmarkSearch;
+    }
+
+    const src = srcSel.value;
+    if (src === 'language' || src === 'country') {
+        const param = (saved && typeof saved.lanOrCount === 'string') ? saved.lanOrCount : '';
+        paramIn.disabled = false;
+        paramIn.value = param;
+        fetchParamList(src);
+        if (param.trim()) {
+            loadDirectoryStations(src, param.trim());
+        } else {
+            const list = document.getElementById('stationList');
+            list.innerHTML = '';
+            list.appendChild(emptyState('Select a language or country…'));
+            updateCount('stationcount', 0, 0);
+        }
+    } else {
+        paramIn.disabled = true;
+        paramIn.value = '';
+        loadDirectoryStations(src, '');
+    }
 }
 
 // ── Modal ─────────────────────────────────────────────────────
