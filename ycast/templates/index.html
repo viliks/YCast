@@ -23,10 +23,14 @@
                     <div class="navbar-subtitle">Station Manager &amp; vTuner Emulator</div>
                 </div>
             </div>
-            <div class="navbar-player" id="playerBar" hidden>
-                <span class="player-station-name" id="playerStationName"></span>
-                <audio id="audioPlayer" controls preload="none"></audio>
-                <button class="btn btn-ghost btn-icon" id="playerStopBtn" title="Stop playback" aria-label="Stop playback">⏹</button>
+            <div class="navbar-actions">
+                <div class="navbar-player" id="playerBar" hidden>
+                    <span class="player-station-name" id="playerStationName"></span>
+                    <audio id="audioPlayer" controls preload="none"></audio>
+                    <button class="btn btn-ghost btn-icon" id="playerStopBtn" title="Stop playback"
+                        aria-label="Stop playback">⏹</button>
+                </div>
+                <button class="btn btn-ghost" id="btnSettings" title="Settings" aria-label="Settings">⚙️</button>
             </div>
         </nav>
 
@@ -130,6 +134,30 @@
             <div class="modal-footer">
                 <button class="btn btn-ghost" id="modalCancelBtn">Cancel</button>
                 <button class="btn btn-primary" id="modalSaveBtn">Save Station</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ======= Settings Modal ======= -->
+    <div class="modal-backdrop" id="settingsModal" role="dialog" aria-modal="true" aria-labelledby="settingsModalTitle">
+        <div class="modal">
+            <div class="modal-header">
+                <span class="modal-title" id="settingsModalTitle">Settings</span>
+                <button class="btn btn-ghost btn-icon" id="settingsModalClose" title="Close">✕</button>
+            </div>
+            <div class="modal-body">
+                <label class="setting-toggle" for="settingForceHttps">
+                    <input type="checkbox" id="settingForceHttps">
+                    <div>
+                        <div class="setting-toggle-title">Use HTTPS for stations &amp; images</div>
+                        <div class="setting-toggle-desc">Automatically upgrade <code>http://</code> station streams and
+                            icons to <code>https://</code>.</div>
+                    </div>
+                </label>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-ghost" id="settingsCancelBtn">Cancel</button>
+                <button class="btn btn-primary" id="settingsSaveBtn">Save Settings</button>
             </div>
         </div>
     </div>

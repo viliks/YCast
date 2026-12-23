@@ -6,11 +6,15 @@
 
 // ── State ────────────────────────────────────────────────────
 const FILTER_STORAGE_KEY = 'ycast_filters_v1';
+const SETTINGS_STORAGE_KEY = 'ycast_settings_v1';
+let appSettings = { forceHttps: false };
+let directoryData = [];  // [{name, url, icon, description}]
 let bookmarkData = [];   // [{name, url, icon, description}]
 let currentStreamUrl = '';
 
 // ── Init ─────────────────────────────────────────────────────
 window.addEventListener('DOMContentLoaded', () => {
+    loadSettings();
     initControls();
     initPlayer();
     restoreFiltersAndLoad();
@@ -81,6 +85,22 @@ function initControls() {
     document.getElementById('stationModal').addEventListener('click', (e) => {
         if (e.target === e.currentTarget) closeModal();
     });
+
+    // Settings Modal
+    document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
+    document.getElementById('settingsModalClose').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsCancelBtn').addEventListener('click', closeSettingsModal);
+    document.getElementById('settingsSaveBtn').addEventListener('click', saveSettingsModal);
+    document.getElementById('settingsModal').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) closeSettingsModal();
+    });
+
+    document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+            closeModal();
+            closeSettingsModal();
+        }
+    });
 }
 
 // ── Fetch directory stations ─────────────────────────────────
@@ -101,6 +121,7 @@ function loadDirectoryStations(category, param) {
 }
 
 function renderDirectoryList(stations) {
+    directoryData = stations || [];
     const list = document.getElementById('stationList');
     list.innerHTML = '';
 
@@ -112,18 +133,20 @@ function renderDirectoryList(stations) {
 
     stations.forEach(station => {
         const li = document.createElement('li');
+        const iconUrl = resolveUrl(station.icon);
+        const streamUrl = resolveUrl(station.url);
         li.dataset.search = (station.name + ' ' + (station.description || '')).toUpperCase();
         li.dataset.json = JSON.stringify(station);
 
         li.innerHTML = `
             <div class="station-card">
-                ${stationIcon(station.icon)}
+                ${stationIcon(iconUrl)}
                 <div class="station-card-info">
                     <div class="station-card-name">${escHtml(station.name)}</div>
                     <div class="station-card-meta">${escHtml(station.description || '')}</div>
                 </div>
                 <div class="station-card-actions">
-                    <button class="btn btn-play btn-icon" data-stream-url="${escHtml(station.url || '')}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
+                    <button class="btn btn-play btn-icon" data-stream-url="${escHtml(streamUrl)}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
                     <button class="btn btn-add btn-icon" title="Add to Bookmarks">＋</button>
                 </div>
             </div>`;
@@ -179,13 +202,15 @@ function renderBookmarkList(stations) {
 
 function buildBookmarkItem(station, idx) {
     const li = document.createElement('li');
+    const iconUrl = resolveUrl(station.icon);
+    const streamUrl = resolveUrl(station.url);
     li.dataset.search = (station.name + ' ' + (station.description || '') + ' ' + (station.url || '')).toUpperCase();
     li.dataset.category = station.description || '';
     li.dataset.idx = idx;
 
     li.innerHTML = `
         <div class="station-card">
-            ${stationIcon(station.icon)}
+            ${stationIcon(iconUrl)}
             <div class="station-card-info">
                 <div class="station-card-name">${escHtml(station.name)}</div>
                 <div class="station-card-meta">
@@ -193,7 +218,7 @@ function buildBookmarkItem(station, idx) {
                 </div>
             </div>
             <div class="station-card-actions">
-                <button class="btn btn-play btn-icon" data-stream-url="${escHtml(station.url || '')}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
+                <button class="btn btn-play btn-icon" data-stream-url="${escHtml(streamUrl)}" title="Play station" aria-label="Play ${escHtml(station.name)}">▶</button>
                 <button class="btn btn-ghost btn-icon" title="Edit station" aria-label="Edit ${escHtml(station.name)}">✏️</button>
                 <button class="btn btn-delete btn-icon" title="Remove bookmark" aria-label="Remove ${escHtml(station.name)}">🗑</button>
             </div>
@@ -419,6 +444,59 @@ function saveModalStation() {
     closeModal();
 }
 
+// ── Settings Modal & Persistence ──────────────────────────────
+
+function loadSettings() {
+    try {
+        const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        if (parsed && typeof parsed === 'object') {
+            appSettings.forceHttps = Boolean(parsed.forceHttps);
+        }
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+function saveSettings() {
+    try {
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(appSettings));
+    } catch {
+        // Ignore storage errors
+    }
+}
+
+function openSettingsModal() {
+    document.getElementById('settingForceHttps').checked = Boolean(appSettings.forceHttps);
+    document.getElementById('settingsModal').classList.add('open');
+}
+
+function closeSettingsModal() {
+    document.getElementById('settingsModal').classList.remove('open');
+}
+
+function saveSettingsModal() {
+    appSettings.forceHttps = document.getElementById('settingForceHttps').checked;
+    saveSettings();
+    if (directoryData.length > 0) {
+        renderDirectoryList(directoryData);
+    }
+    if (bookmarkData.length > 0) {
+        renderBookmarkList(bookmarkData);
+    }
+    closeSettingsModal();
+    showToast('Settings saved', 'success');
+}
+
+function resolveUrl(url) {
+    if (typeof url !== 'string') return url || '';
+    const trimmed = url.trim();
+    if (appSettings.forceHttps && /^http:\/\//i.test(trimmed)) {
+        return 'https://' + trimmed.slice(7);
+    }
+    return trimmed;
+}
+
 // ── Category Datalists ────────────────────────────────────────
 
 async function rebuildCategoryLists() {
@@ -510,7 +588,7 @@ function togglePlayStation(station) {
     const audio = document.getElementById('audioPlayer');
     const playerBar = document.getElementById('playerBar');
     const nameEl = document.getElementById('playerStationName');
-    const url = (station?.url || '').trim();
+    const url = resolveUrl(station?.url || '');
 
     if (!isHttpUrl(url)) {
         showToast('Invalid stream URL', 'error');
@@ -526,6 +604,7 @@ function togglePlayStation(station) {
     nameEl.textContent = station.name || 'Playing stream';
     nameEl.title = station.name || '';
     playerBar.hidden = false;
+    document.getElementById('btnSettings').hidden = true;
 
     audio.src = url;
     audio.play()
@@ -548,6 +627,7 @@ function stopPlayback() {
     audio.removeAttribute('src');
     audio.load();
     playerBar.hidden = true;
+    document.getElementById('btnSettings').hidden = false;
     syncPlayButtons();
 }
 

@@ -71,8 +71,15 @@ body {
     margin-bottom: 1.5rem;
 }
 
-.navbar-player {
+.navbar-actions {
     margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+}
+
+.navbar-player {
     display: flex;
     align-items: center;
     gap: 0.6rem;
@@ -154,6 +161,10 @@ body {
 @media (max-width: 780px) {
     .main-grid {
         grid-template-columns: 1fr;
+    }
+
+    #bmPanel {
+        order: -1;
     }
 }
 
@@ -356,6 +367,10 @@ body {
     padding: 0.38rem 0.75rem;
     transition: background var(--transition), transform var(--transition), box-shadow var(--transition);
     white-space: nowrap;
+}
+
+.btn[hidden] {
+    display: none;
 }
 
 .btn:active {
@@ -585,6 +600,44 @@ body {
 
 .field input::placeholder {
     color: var(--text-faint);
+}
+
+.setting-toggle {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.75rem;
+    padding: 0.75rem;
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: border-color var(--transition);
+}
+
+.setting-toggle:hover {
+    border-color: var(--border-focus);
+}
+
+.setting-toggle input[type="checkbox"] {
+    margin-top: 0.2rem;
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+    flex-shrink: 0;
+}
+
+.setting-toggle-title {
+    font-size: 0.88rem;
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.setting-toggle-desc {
+    font-size: 0.78rem;
+    color: var(--text-muted);
+    margin-top: 0.2rem;
+    line-height: 1.4;
 }
 
 /* ---- Toast notification ---------------------------------- */
