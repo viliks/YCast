@@ -82,24 +82,36 @@ function initControls() {
     document.getElementById('modalClose').addEventListener('click', closeModal);
     document.getElementById('modalCancelBtn').addEventListener('click', closeModal);
     document.getElementById('modalSaveBtn').addEventListener('click', saveModalStation);
-    document.getElementById('stationModal').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) closeModal();
-    });
+    bindModalBackdropClose('stationModal', closeModal);
 
     // Settings Modal
     document.getElementById('btnSettings').addEventListener('click', openSettingsModal);
     document.getElementById('settingsModalClose').addEventListener('click', closeSettingsModal);
     document.getElementById('settingsCancelBtn').addEventListener('click', closeSettingsModal);
     document.getElementById('settingsSaveBtn').addEventListener('click', saveSettingsModal);
-    document.getElementById('settingsModal').addEventListener('click', (e) => {
-        if (e.target === e.currentTarget) closeSettingsModal();
-    });
+    bindModalBackdropClose('settingsModal', closeSettingsModal);
 
     document.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
             closeModal();
             closeSettingsModal();
         }
+    });
+}
+
+function bindModalBackdropClose(modalId, closeFn) {
+    const backdrop = document.getElementById(modalId);
+    let mouseDownOnBackdrop = false;
+
+    backdrop.addEventListener('mousedown', (e) => {
+        mouseDownOnBackdrop = (e.target === e.currentTarget);
+    });
+
+    backdrop.addEventListener('click', (e) => {
+        if (mouseDownOnBackdrop && e.target === e.currentTarget) {
+            closeFn();
+        }
+        mouseDownOnBackdrop = false;
     });
 }
 
